@@ -591,7 +591,12 @@ func (s3a *S3ApiServer) putToFiler(r *http.Request, filePath string, dataReader 
 				entry.Extended[k] = []byte(v[0])
 			} else {
 				switch k {
-				case "Cache-Control", "Expires", "Content-Disposition", "Content-Encoding", "Content-Language":
+				case "Content-Encoding":
+					filteredCE, ok := filterContentEncoding(v[0])
+					if ok {
+						entry.Extended[k] = []byte(filteredCE)
+					}
+				case "Cache-Control", "Expires", "Content-Disposition", "Content-Language":
 					entry.Extended[k] = []byte(v[0])
 				}
 			}

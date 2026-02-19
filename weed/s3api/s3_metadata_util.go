@@ -10,6 +10,20 @@ import (
 	"github.com/seaweedfs/seaweedfs/weed/s3api/s3err"
 )
 
+func filterContentEncoding(value string) (string, bool) {
+	var filteredEncodings []string
+	for _, part := range strings.Split(value, ",") {
+		trimmed := strings.TrimSpace(part)
+		if trimmed != "aws-chunked" && trimmed != "" {
+			filteredEncodings = append(filteredEncodings, trimmed)
+		}
+	}
+	if len(filteredEncodings) > 0 {
+		return strings.Join(filteredEncodings, ","), true
+	}
+	return "", false
+}
+
 // ParseS3Metadata extracts S3-specific metadata from HTTP request headers
 // This includes: storage class, tags, user metadata, SSE headers, and ACL headers
 // Used by S3 API handlers to prepare metadata before saving to filer
@@ -31,9 +45,11 @@ func ParseS3Metadata(r *http.Request, existing map[string][]byte, isReplace bool
 
 	// Content-Encoding (standard HTTP header used by S3)
 	if ce := r.Header.Get("Content-Encoding"); ce != "" {
-		metadata["Content-Encoding"] = []byte(ce)
+		filteredCE, ok := filterContentEncoding(ce)
+		if ok {
+			metadata["Content-Encoding"] = []byte(filteredCE)
+		}
 	}
-
 	// Other Standard HTTP headers defined in https://docs.aws.amazon.com/AmazonS3/latest/API/API_CreateMultipartUpload.html
 	standardHeaders := []string{
 		"Cache-Control",
